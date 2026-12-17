@@ -56,6 +56,8 @@ export interface RegisterRequest {
   specialization?: string;
   experienceLevel?: string;
   location?: string;
+  institution?: string;
+  degree?: string;
 }
 
 export interface LoginRequest {

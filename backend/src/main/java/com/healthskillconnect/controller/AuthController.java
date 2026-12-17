@@ -90,6 +90,8 @@ public class AuthController {
             String specialization = optional(body, "specialization", "General Healthcare");
             String experienceLevel = optional(body, "experienceLevel", "Beginner");
             String location = optional(body, "location", "");
+            String institution = optional(body, "institution", "");
+            String degree = optional(body, "degree", "");
 
             AppUser user = users.registerWithRole(
                     name,
@@ -98,7 +100,9 @@ public class AuthController {
                     role,
                     specialization,
                     experienceLevel,
-                    location
+                    location,
+                    institution,
+                    degree
             );
 
             auditService.logEvent(

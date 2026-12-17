@@ -484,6 +484,25 @@ a {
   background: white;
 }
 
+.auth-switch-prompt {
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.text-link-btn {
+  background: transparent;
+  border: none;
+  color: var(--primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 4px;
+  text-decoration: underline;
+  transition: color 0.15s ease;
+}
+.text-link-btn:hover {
+  color: var(--primary-dark);
+}
+
 /* App Shell & Sidebar */
 .app-shell {
   display: flex;

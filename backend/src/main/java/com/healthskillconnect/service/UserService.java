@@ -38,16 +38,21 @@ public class UserService {
 
     @Transactional
     public AppUser register(String name, String email, String password, String spec, String level, String location) {
-        return registerWithRole(name, email, password, "STUDENT", spec, level, location);
+        return registerWithRole(name, email, password, "STUDENT", spec, level, location, null, null);
     }
 
     @Transactional
     public AppUser registerWithRole(String name, String email, String password, String role, String spec, String level, String location) {
+        return registerWithRole(name, email, password, role, spec, level, location, null, null);
+    }
+
+    @Transactional
+    public AppUser registerWithRole(String name, String email, String password, String role, String spec, String level, String location, String institution, String degree) {
         if (byEmail(email) != null) {
             throw new IllegalArgumentException("An account with this email already exists.");
         }
-        if (!PASS.matcher(password).matches()) {
-            throw new IllegalArgumentException("Password must be 8+ characters and include uppercase, lowercase, number, and special character.");
+        if (password == null || password.trim().length() < 6) {
+            throw new IllegalArgumentException("Password must be at least 6 characters long.");
         }
 
         String validRole = (role != null && List.of("STUDENT", "MENTOR", "HEALTHCARE_PROFESSIONAL", "RECRUITER", "ADMIN").contains(role.trim()))
@@ -61,6 +66,8 @@ public class UserService {
         u.specialization = spec != null && !spec.isBlank() ? spec.trim() : "General Healthcare";
         u.experienceLevel = level != null && !level.isBlank() ? level.trim() : "Beginner";
         u.location = location != null ? location.trim() : "";
+        u.institution = institution != null && !institution.isBlank() ? institution.trim() : "";
+        u.degree = degree != null && !degree.isBlank() ? degree.trim() : "";
         u.avatarInitials = AppUser.generateInitials(name);
         u.passwordHash = encoder.encode(password);
         u.skills = new ArrayList<>();

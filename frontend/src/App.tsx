@@ -58,7 +58,9 @@ export default function App() {
     password: '',
     confirm: '',
     role: 'STUDENT',
-    specialization: 'BSc Nursing',
+    degree: 'BSc Nursing',
+    specialization: 'Critical Care & Patient Safety',
+    institution: 'All India Institute of Medical Sciences (AIIMS)',
     experienceLevel: 'Year 2',
     location: 'Delhi'
   });
@@ -315,17 +317,30 @@ export default function App() {
     }
   }
 
+  function openAuth(mode: 'login' | 'signup') {
+    setAuthMode(mode);
+    setError('');
+    setNotice('');
+    const el = document.getElementById('demo-access');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
   // Authentication Handlers
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
+    setNotice('');
     try {
       const res = await API.login({ email, password });
       setUser(res.user);
       setPage(res.user.role === 'ADMIN' ? 'Dashboard' : 'Home');
+      setNotice(`Welcome back, ${res.user.fullName}!`);
       if (res.user.role === 'STUDENT' && !res.user.onboardingCompleted) {
         setShowOnboarding(true);
+        setOnboardingStep(1);
       }
     } catch (e: any) {
       setError(e.message);
@@ -337,6 +352,11 @@ export default function App() {
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setNotice('');
+    if (regForm.password.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
     if (regForm.password !== regForm.confirm) {
       setError('Passwords do not match.');
       return;
@@ -349,14 +369,27 @@ export default function App() {
         password: regForm.password,
         role: regForm.role,
         specialization: regForm.specialization,
+        degree: regForm.degree,
+        institution: regForm.institution,
         experienceLevel: regForm.experienceLevel,
         location: regForm.location
       });
       setUser(res.user);
       setPage(res.user.role === 'ADMIN' ? 'Dashboard' : 'Home');
-      if (res.user.role === 'STUDENT') {
-        setShowOnboarding(true);
-      }
+      setNotice(`Account registered in MySQL successfully! Welcome, ${res.user.fullName}.`);
+
+      // Pre-fill questionnaire with registered user's credentials
+      setOnboardingData(prev => ({
+        ...prev,
+        degreeOrCourse: regForm.degree || prev.degreeOrCourse,
+        specialization: regForm.specialization || prev.specialization,
+        institution: regForm.institution || prev.institution,
+        academicYearOrSemester: regForm.experienceLevel || prev.academicYearOrSemester
+      }));
+
+      // Automatically launch onboarding questions for learners
+      setShowOnboarding(true);
+      setOnboardingStep(1);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -365,11 +398,17 @@ export default function App() {
   }
 
   function handleLogout() {
+    const lastEmail = user?.email || '';
     API.logout();
     setUser(null);
     setDashboardData(null);
     setPage('Home');
-    setNotice('You have been logged out securely.');
+    setAuthMode('login');
+    if (lastEmail) {
+      setEmail(lastEmail);
+      setPassword('');
+    }
+    setNotice('You have been logged out securely. You can log back in with your registered email and password anytime.');
   }
 
   // Onboarding Submission
@@ -727,8 +766,8 @@ export default function App() {
             <a href="#ai-studio">AI Studio</a>
           </div>
           <div className="nav-cta">
-            <button className="outline" onClick={() => { setAuthMode('login'); setError(''); }}>Sign In</button>
-            <button className="primary" onClick={() => { setAuthMode('signup'); setError(''); }}>Get Started <ChevronRight size={16} /></button>
+            <button className="outline" onClick={() => openAuth('login')}>Sign In</button>
+            <button className="primary" onClick={() => openAuth('signup')}>Get Started <ChevronRight size={16} /></button>
           </div>
         </header>
 
@@ -746,12 +785,12 @@ export default function App() {
           </p>
 
           <div className="hero-actions">
-            <button className="primary large" onClick={() => { setAuthMode('signup'); setError(''); }}>
+            <button className="primary large" onClick={() => openAuth('signup')}>
               Create Learner Account <ChevronRight size={18} />
             </button>
-            <a href="#demo-access" className="outline large">
-              Explore Demo Accounts <ArrowUpRight size={18} />
-            </a>
+            <button className="outline large" onClick={() => openAuth('login')}>
+              Sign In to Your Account <ArrowUpRight size={18} />
+            </button>
           </div>
 
           <div className="hero-stats-banner">
@@ -766,8 +805,8 @@ export default function App() {
         <section className="auth-dock-section" id="demo-access">
           <div className="auth-card-modern">
             <div className="auth-tabs">
-              <button className={authMode === 'login' ? 'active' : ''} onClick={() => { setAuthMode('login'); setError(''); }}>Sign In</button>
-              <button className={authMode === 'signup' ? 'active' : ''} onClick={() => { setAuthMode('signup'); setError(''); }}>Register New User</button>
+              <button className={authMode === 'login' ? 'active' : ''} onClick={() => openAuth('login')}>Sign In</button>
+              <button className={authMode === 'signup' ? 'active' : ''} onClick={() => openAuth('signup')}>Register New User</button>
             </div>
 
             {error && <div className="alert error">{error}</div>}
@@ -823,6 +862,12 @@ export default function App() {
                   {busy ? <LoaderCircle className="spin" size={18} /> : <LockKeyhole size={18} />}
                   Sign In to HealthSkill Connect
                 </button>
+                <div className="auth-switch-prompt mt-16 text-center">
+                  <span>Don't have an account yet? </span>
+                  <button type="button" className="text-link-btn" onClick={() => openAuth('signup')}>
+                    Register here &rarr;
+                  </button>
+                </div>
               </form>
             ) : (
               <form onSubmit={handleSignup} className="form-stack">
@@ -862,12 +907,33 @@ export default function App() {
                     </select>
                   </label>
                   <label>
-                    Specialization
+                    Degree / Course
+                    <input
+                      required
+                      value={regForm.degree}
+                      onChange={e => setRegForm({ ...regForm, degree: e.target.value })}
+                      placeholder="BSc Nursing, MBBS, BPharm, BMLT, MPH"
+                    />
+                  </label>
+                </div>
+
+                <div className="two-col">
+                  <label>
+                    Healthcare Specialization
                     <input
                       required
                       value={regForm.specialization}
                       onChange={e => setRegForm({ ...regForm, specialization: e.target.value })}
-                      placeholder="Nursing, MBBS, Pharmacy, Lab Tech"
+                      placeholder="Critical Care, Clinical Research, Cardiology"
+                    />
+                  </label>
+                  <label>
+                    College / Institution / Hospital
+                    <input
+                      required
+                      value={regForm.institution}
+                      onChange={e => setRegForm({ ...regForm, institution: e.target.value })}
+                      placeholder="e.g. AIIMS, Apollo, CMC, MMC"
                     />
                   </label>
                 </div>
@@ -890,7 +956,7 @@ export default function App() {
                     </select>
                   </label>
                   <label>
-                    Location
+                    City / Location
                     <input
                       required
                       value={regForm.location}
@@ -908,6 +974,7 @@ export default function App() {
                       required
                       value={regForm.password}
                       onChange={e => setRegForm({ ...regForm, password: e.target.value })}
+                      placeholder="At least 6 characters"
                     />
                   </label>
                   <label>
@@ -917,14 +984,21 @@ export default function App() {
                       required
                       value={regForm.confirm}
                       onChange={e => setRegForm({ ...regForm, confirm: e.target.value })}
+                      placeholder="Re-enter password"
                     />
                   </label>
                 </div>
-                <small className="muted">8+ characters with uppercase, lowercase, number, and special character.</small>
+                <small className="muted"><ShieldCheck size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} /> Minimum 6 characters. All credentials and discovery questionnaire data are synced with MySQL 8.0.</small>
                 <button className="primary full" disabled={busy}>
                   {busy ? <LoaderCircle className="spin" size={18} /> : <UserRound size={18} />}
                   Create Account & Begin Career Discovery
                 </button>
+                <div className="auth-switch-prompt mt-16 text-center">
+                  <span>Already registered on HealthSkill Connect? </span>
+                  <button type="button" className="text-link-btn" onClick={() => openAuth('login')}>
+                    Sign in here &rarr;
+                  </button>
+                </div>
               </form>
             )}
           </div>
